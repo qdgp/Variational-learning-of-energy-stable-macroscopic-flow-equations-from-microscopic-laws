@@ -5,7 +5,7 @@ import h5py
 
 class SimulationModel(object):
     ver='chain'
-    def __init__(self,fx,dt,T,Nbin=20,gamma=185,ES=False,rand_seed=None,save_freq=0.8,stop_time=800):
+    def __init__(self,fx,dt,T,Nbin=20,gamma=185,rand_seed=None,save_freq=0.8,stop_time=800):
         self.gamma = gamma
         self.dt = dt
         self.rho = 6.1
@@ -20,12 +20,7 @@ class SimulationModel(object):
         self.dx = self.Z/self.Nbin
         self.dx_sq = self.dx*self.dx
         self.steps=int(T/self.dt)+1
-        self.ES=ES
-        
-        if ES:
-            self.save_name = f'sim_data_ES_{rand_seed}_{self.fx}_dt_{self.dt}_Nbin_{self.Nbin}.mat'
-        else:
-            self.save_name = f'sim_data_{rand_seed}_{fx}_dt_{dt}_Nbin_{Nbin}_stop_{stop_time}_gamma_{gamma}.mat'
+        self.save_name = f'sim_data_{rand_seed}_{fx}_dt_{dt}_Nbin_{Nbin}_stop_{stop_time}_gamma_{gamma}.mat'
         
         self.save_steps=int(T/save_freq)+1
         self.save_step=int(save_freq/self.dt)
@@ -55,7 +50,6 @@ class SimulationModel(object):
         self.save['kenergy'] = np.zeros([self.save_steps])
         self.save['S_list'] = np.zeros([self.save_steps,self.Nbin])
         self.save['Senergy'] = np.zeros([self.save_steps])
-        self.save['r'] = np.zeros([self.save_steps])
 
         self.f_body = np.zeros([self.Nbin])
         self.f_body[0:self.Nbin_half] = self.gx
@@ -64,12 +58,7 @@ class SimulationModel(object):
         self.kappa = np.zeros([self.Nbin,3,3])
         self.U_tmp = np.zeros([self.Nbin]) 
 
-    def init_ES(self,S,ES=False):
-        self.r = self.get_Es(S)
-        self.Es_sqrt = self.get_Es(S)
-
-        
-    def one_step(self,ML_E,ML_H1H2,stress,S=0):    
+    def one_step(self,ML_E,ML_H1H2,stress):
         stress_p_xy = stress[:,0,2] * self.n_p
 
         dc=ML_H1H2/self.gamma
@@ -85,52 +74,15 @@ class SimulationModel(object):
 
         self.U_tmp = self.U_tmp + (grad_stress_s_tmp + grad_stress_p_tmp + self.f_body)/self.rho * self.dt; 
         self.kappa[:,0,2] = self.DDx(self.U_tmp)
-        self.Es_sqrt = self.get_Es(S)
-        self.r = self.get_Es(S)
 
-    def one_step_elongation(self,ML_E,ML_H1H2,stress,S=0):    
+    def one_step_elongation(self,ML_E,ML_H1H2,stress):
         dc=ML_H1H2/self.gamma
         dc_advection=np.reshape(self.kappa,[self.Nbin,1,3,3]) @ self.c_tmp
         dc_source = np.reshape(np.reshape(self.kappa,[self.Nbin,1,1,9]) @ ML_E,[self.Nbin,self.c_num,3,3]) 
         dc = dc + dc_source+dc_advection+ dc_advection.transpose((0,1,3,2)) 
 
         self.c_tmp=self.c_tmp+dc*self.dt
-        self.Es_sqrt = self.get_Es(S)
-        self.r = self.get_Es(S)
 
-    def one_step_ES(self,ML_E,ML_H1H2,stress,S,ds_dc):
-        self.ML_H1H2=ML_H1H2
-        self.ML_E=ML_E
-        self.ds_dc=ds_dc
-        grad_stress = self.DDx(stress[:,0,2] * self.n_p)
-        self.Es_sqrt = self.get_Es(S)
-
-        res=1
-        u_tilde,r,dc=self.gaussian_iteration_one_step(grad_stress,self.U_tmp,self.r)
-        while res>0.0001:
-            u_tilde_new,r_new,dc=self.gaussian_iteration_one_step(grad_stress,u_tilde,r)
-            res=np.linalg.norm(u_tilde_new-u_tilde)+np.abs(r_new-r)
-            u_tilde,r,dc=self.gaussian_iteration_one_step(grad_stress,u_tilde_new,r_new)
-        self.U_tmp,self.r,dc=self.gaussian_iteration_one_step(grad_stress,u_tilde,r)
-        self.c_tmp=self.c_tmp+dc*self.dt
-
-    def gaussian_iteration_one_step(self,grad_stress,u_tilde,r):
-        grad_stress=grad_stress*r/self.Es_sqrt
-        u_tilde=(self.rho*self.U_tmp+self.dt*self.f_body+self.dt*self.vis_sol/self.dx_sq*
-                    (np.roll(u_tilde,-1,axis=0)+np.roll(u_tilde,1,axis=0))+self.dt*grad_stress)/(self.rho+2*self.dt*self.vis_sol/self.dx_sq)                       
-        self.kappa[:,0,2] = self.DDx(u_tilde)
-
-        dc=self.ML_H1H2/self.gamma*r/self.Es_sqrt
-        dc_advection=np.reshape(self.kappa,[self.Nbin,1,3,3]) @ self.c_tmp
-        dc_source = np.reshape(np.reshape(self.kappa,[self.Nbin,1,1,9]) @ self.ML_E,[self.Nbin,self.c_num,3,3]) 
-        dc = dc + dc_source+dc_advection+ dc_advection.transpose((0,1,3,2)) 
-
-        r=self.r+self.dt/2/self.Es_sqrt*np.sum(self.ds_dc*dc)*self.dx
-        return u_tilde,r,dc
-
-    def get_Es(self,S):
-        return np.sqrt(np.sum(S+10)*self.dx)
-    
     def save_data(self,save_folder): 
         savemat(save_folder+'/'+self.save_name,self.save)
         
@@ -151,11 +103,10 @@ class SimulationModel(object):
         self.save['H1H2'][self.save_i]=ML_H1H2
         self.save['E'][self.save_i]=ML_E
         self.save['U_list'][self.save_i]=self.U_tmp
-        self.save['r'][self.save_i]=self.r
         self.save['kenergy'][self.save_i]=1/2*self.rho*np.sum(self.U_tmp**2)*self.dx
         if S is not None:
             self.save['S_list'][self.save_i]=S.reshape(self.Nbin)
-            self.save['Senergy'][self.save_i]=self.get_Es(S)**2
+            self.save['Senergy'][self.save_i]=np.sum(S, dtype=np.float64) * self.dx
         self.save_i=self.save_i+1
 
     def collect_other_data(self,name,var):
@@ -184,29 +135,28 @@ class SimulationModel(object):
         c_init=model.get_c_init()
         sim_model.save['dn']=model.ver+f'-c{model.c_num}'
         sim_model.init_c0(c_init)
-        sim_model.init_ES(np.tile(S0.numpy(),[sim_model.Nbin,1]),sim_model.ES)
 
         @tf.function
         def get_pred_data(c):
-            ML_H1H2, ML_E, ML_pi_p, S,ds_dc= model.get_from_macro(c,ds_dc_star=ds_dc_star,S0=S0)
+            ML_H1H2, ML_E, ML_pi_p, S, _= model.get_from_macro(c,ds_dc_star=ds_dc_star,S0=S0)
             I=tf.eye(3, batch_shape = [model.batch_size],dtype=tf.float32)
             ML_stress=model.kBT*I+ML_pi_p
-            return ML_E, ML_H1H2, ML_stress, S, ds_dc
+            return ML_E, ML_H1H2, ML_stress, S
         
         start_time=time.time() 
         for loop in range(sim_model.steps):
             if loop==int(stop_time/sim_model.dt):
                 sim_model.reset_fx(0)
             c=tf.constant(sim_model.c_tmp,dtype=tf.float32)
-            ML_E, ML_H1H2, ML_stress, S, ds_dc=get_pred_data(c)
-            ML_E, ML_H1H2, ML_stress, S, ds_dc=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy(), S.numpy(), ds_dc.numpy()
+            ML_E, ML_H1H2, ML_stress, S=get_pred_data(c)
+            ML_E, ML_H1H2, ML_stress, S=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy(), S.numpy()
             
             if (loop % sim_model.save_step) == 0:
                 sim_model.collect_data(ML_E,ML_H1H2,ML_stress,S)
                 if loop % (sim_model.steps//10) == 0:
                     print(f"step:{loop}, time:{time.time() - start_time}",flush=True)
 
-            sim_model.one_step(ML_E,ML_H1H2,ML_stress,S)
+            sim_model.one_step(ML_E,ML_H1H2,ML_stress)
             sim_model.c_tmp=(sim_model.c_tmp+sim_model.c_tmp.transpose([0,1,3,2]))/2.0
 
         sim_model.save_data(model.save_folder)
@@ -222,12 +172,11 @@ class SimulationModel(object):
         xr = np.array(data_file['train_rr'][0],dtype=np.float32).transpose((0,2,3,1)) # (Nbin,Np,Nbonds,3)
         Np,Nbin=xr.shape[1],xr.shape[0]
 
-        sim_model=SimulationModel(fx=0,dt=0.2,T=stop_time,ES=False,Nbin=Nbin,rand_seed=rand_seed)
+        sim_model=SimulationModel(fx=0,dt=0.2,T=stop_time,Nbin=Nbin,rand_seed=rand_seed)
         sim_model.save['dn']=model.ver+f'-c{model.c_num}'
         sim_model.save_name=sim_model.save_name[:-4]+f'_{step}_restart.mat'
 
         sim_model.init_c0(c_init)
-        sim_model.init_ES(np.tile(S0.numpy(),[Nbin,1]),sim_model.ES)
 
         model.batch_size=1
         model.Np=Np
@@ -271,9 +220,6 @@ class SimulationModel(object):
         c_init=model.get_c_init()
         sim_model.save['dn']=model.ver+f'-c{model.c_num}'
         sim_model.init_c0(c_init)
-        S=np.zeros((sim_model.Nbin,))
-        sim_model.r = 0
-        sim_model.Es_sqrt = 0
 
         
         Rc_weight=model.weights['c0_weight']/tf.norm(model.weights['c0_weight'],axis = 1,keepdims=True)/model.scale
@@ -305,7 +251,7 @@ class SimulationModel(object):
                 sim_model.collect_data(ML_E,ML_H1H2,ML_stress,None)
                 if loop % (sim_model.save_step*1000) == 0:
                     print(f"step:{loop}, time:{time.time() - start_time}",flush=True)
-            sim_model.one_step(ML_E,ML_H1H2,ML_stress,S)
+            sim_model.one_step(ML_E,ML_H1H2,ML_stress)
             sim_model.c_tmp=(sim_model.c_tmp+sim_model.c_tmp.transpose([0,1,3,2]))/2.0
             
         sim_model.save_data(model.save_folder)
@@ -317,7 +263,6 @@ class SimulationModel(object):
         sim_model.save['dn']=model.ver+f'-c{model.c_num}'
         sim_model.init_c0(c_init[[0]])
         S=np.zeros([sim_model.Nbin,])
-        sim_model.init_ES(S,sim_model.ES)
 
         @tf.function
         def get_pred_data(c,c0U):
@@ -333,7 +278,7 @@ class SimulationModel(object):
             c=tf.constant(sim_model.c_tmp,dtype=tf.float32)
             ML_E, ML_H1H2, ML_stress=get_pred_data(c,c0U)
             ML_E, ML_H1H2, ML_stress=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy()
-            sim_model.one_step(ML_E,ML_H1H2,ML_stress,S)
+            sim_model.one_step(ML_E,ML_H1H2,ML_stress)
             
             if (loop % sim_model.save_step) == 0:
                 sim_model.collect_data(ML_E,ML_H1H2,ML_stress,S)
@@ -348,7 +293,6 @@ class SimulationModel(object):
         c_init=model.get_c_init()
         sim_model.save['dn']=model.ver+f'-c{model.c_num}'
         sim_model.init_c0(c_init)
-        sim_model.init_ES(np.tile(S0.numpy(),[sim_model.Nbin,1]),sim_model.ES)
 
         sim_model.save['elongation_rate']=e_rate
         sim_model.kappa[:,0,0]=sim_model.save['elongation_rate']
@@ -356,16 +300,16 @@ class SimulationModel(object):
 
         @tf.function
         def get_pred_data(c):
-            ML_H1H2, ML_E, ML_pi_p, S,ds_dc= model.get_from_macro(c,ds_dc_star=ds_dc_star,S0=S0)
+            ML_H1H2, ML_E, ML_pi_p, S, _= model.get_from_macro(c,ds_dc_star=ds_dc_star,S0=S0)
             I=tf.eye(3, batch_shape = [model.batch_size],dtype=tf.float32)
             ML_stress=model.kBT*I+ML_pi_p
-            return ML_E, ML_H1H2, ML_stress, S, ds_dc
+            return ML_E, ML_H1H2, ML_stress, S
         
         start_time=time.time() 
         for loop in range(sim_model.steps):
             c=tf.constant(sim_model.c_tmp,dtype=tf.float32)
-            ML_E, ML_H1H2, ML_stress, S, ds_dc=get_pred_data(c)
-            ML_E, ML_H1H2, ML_stress, S, ds_dc=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy(), S.numpy(), ds_dc.numpy()
+            ML_E, ML_H1H2, ML_stress, S=get_pred_data(c)
+            ML_E, ML_H1H2, ML_stress, S=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy(), S.numpy()
         
             dc=ML_H1H2/sim_model.gamma
             dc_advection=np.reshape(sim_model.kappa,[sim_model.Nbin,1,3,3]) @ sim_model.c_tmp
@@ -373,9 +317,6 @@ class SimulationModel(object):
             dc = dc + dc_source+dc_advection+ dc_advection.transpose((0,1,3,2)) 
 
             sim_model.c_tmp=sim_model.c_tmp+dc*sim_model.dt
-
-            sim_model.Es_sqrt = sim_model.get_Es(S)
-            sim_model.r = sim_model.get_Es(S)
 
             if (loop % sim_model.save_step) == 0:
                 sim_model.collect_data(ML_E,ML_H1H2,ML_stress,S)

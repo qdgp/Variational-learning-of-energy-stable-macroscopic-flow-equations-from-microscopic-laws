@@ -97,8 +97,8 @@ model_eigen.record_save(f'train_result_seed_{rand_seed}.mat')
 
 Nbin=20
 model_eigen.batch_size=Nbin
-sim_model=SimulationModel(fx=0.016,dt=0.2,T=3600,gamma=185, ES=False,Nbin=Nbin,rand_seed=rand_seed,stop_time=1200)
+sim_model=SimulationModel(fx=0.016,dt=0.2,T=3600,gamma=185, Nbin=Nbin,rand_seed=rand_seed,stop_time=1200)
 sim_model.main_eigen(model_eigen,1200,tf)
 
-sim_model=SimulationModel(fx=0.016,dt=0.2,T=3600,gamma=170, ES=False,Nbin=Nbin,rand_seed=rand_seed,stop_time=1200)
+sim_model=SimulationModel(fx=0.016,dt=0.2,T=3600,gamma=170, Nbin=Nbin,rand_seed=rand_seed,stop_time=1200)
 sim_model.main_eigen(model_eigen,1200,tf)

@@ -216,7 +216,7 @@ Nbin=20
 model.batch_size=Nbin
 stop_time=1600
 try:
-    sim_model=SimulationModel(fx=0.016,dt=0.2,T=stop_time*4,ES=False,Nbin=Nbin,rand_seed=rand_seed,save_freq=4)
+    sim_model=SimulationModel(fx=0.016,dt=0.2,T=stop_time*4,Nbin=Nbin,rand_seed=rand_seed,save_freq=4)
     sim_model.save_name = f'sim_data_{rand_seed}_{sim_model.fx}_dt_{sim_model.dt}_Nbin_{Nbin}_stop_{stop_time}.mat'
     sim_model.main(model,stop_time,tf)
 except:

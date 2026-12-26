@@ -50,6 +50,8 @@ This part evolves the coupled macroscopic velocity and conformation fields. Poly
 
 The simulation scripts consider reverse Poiseuille flow under an imposed body force, followed by relaxation after the forcing is removed.
 
+When a free energy is available, the simulation saves its density in `S_list` and its spatial integral in `Senergy` (the sum over bins times the bin width). `kenergy` stores the integrated kinetic energy. New files omit the auxiliary field `r`. For older files with the shifted energy, subtract 10 times the domain length (1000 for the default domain) from `Senergy` before comparison.
+
 | File | Description |
 |---|---|
 | `model_simulation.py` | Shared spatial discretization and time integration for the coupled velocity and conformation equations. Provides constitutive-model interfaces, forcing updates, and collection of velocity, conformation, stress, and thermodynamic diagnostics. |

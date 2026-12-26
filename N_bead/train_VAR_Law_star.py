@@ -210,7 +210,7 @@ Nbin=60
 model.batch_size=Nbin
 stop_time=800
 try:
-    sim_model=SimulationModel(fx=0.016,dt=0.02,T=stop_time*4,ES=False,Nbin=Nbin,rand_seed=rand_seed,save_freq=4)
+    sim_model=SimulationModel(fx=0.016,dt=0.02,T=stop_time*4,Nbin=Nbin,rand_seed=rand_seed,save_freq=4)
     sim_model.main(model,stop_time,tf)
 except:
     print('simulation fx 0.016 Failed')

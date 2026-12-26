@@ -19,7 +19,7 @@ model.load_model(Nbin,save_prex+'/'+save_folder,f'train_result_seed_{rand_seed}.
 
 for stop_time in [800]:
     total_time=stop_time*4
-    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,ES=False,Nbin=Nbin,
+    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,Nbin=Nbin,
                                 rand_seed=rand_seed,save_freq=8,gamma=gamma,stop_time=stop_time)
     sim_model.main(model,stop_time,tf)
 

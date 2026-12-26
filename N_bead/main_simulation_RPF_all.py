@@ -21,7 +21,7 @@ save_prex='model_chain_N7/'
 model_std = md()
 model_std.load_model(Nbin,save_prex+'/'+save_folder,f'train_result_seed_{rand_seed}.mat')
 try:
-    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,ES=False,Nbin=Nbin,
+    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,Nbin=Nbin,
                               rand_seed=rand_seed,save_freq=save_freq,gamma=170,stop_time=stop_time)
     sim_model.main(model_std,stop_time,tf)
 except Exception as e:
@@ -36,7 +36,7 @@ save_prex='model_chain_N7/'
 model = md()
 model.load_model(Nbin,save_prex+'/'+save_folder,f'train_result_seed_{rand_seed}.mat')
 try:
-    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,ES=False,Nbin=Nbin,
+    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,Nbin=Nbin,
                               rand_seed=rand_seed,save_freq=save_freq,gamma=170,stop_time=stop_time)
     sim_model.main(model,stop_time,tf)
 except Exception as e:
@@ -54,38 +54,37 @@ save_prex='model_chain_N7/'
 model = md()
 model.load_model(Nbin,save_prex+'/'+save_folder,f'train_result_seed_{rand_seed}.mat')
 try:
-    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,ES=False,Nbin=Nbin,
+    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,Nbin=Nbin,
                               rand_seed=rand_seed,save_freq=save_freq,gamma=170,stop_time=stop_time)
     ds_dc_star, S0=model_std.get_S0()
     c_init=model.get_c_init()
     sim_model.save['dn']=model.ver+f'-c{model.c_num}'
     sim_model.init_c0(c_init)
-    sim_model.init_ES(np.tile(S0.numpy(),[sim_model.Nbin,1]),sim_model.ES)
 
     @tf.function
     def get_pred_data(c):
-        ML_H1H2, ML_E, ML_pi_p, S, ds_dc= model.get_from_macro(c,ds_dc_star=ds_dc_star,S0=S0)
+        ML_H1H2, ML_E, ML_pi_p, _, _= model.get_from_macro(c,ds_dc_star=ds_dc_star,S0=S0)
         
-        S, ds_dc=model_std.get_S(c,ds_dc_star, S0)
+        S, _=model_std.get_S(c,ds_dc_star, S0)
 
         I=tf.eye(3, batch_shape = [model.batch_size],dtype=tf.float32)
         ML_stress=model.kBT*I+ML_pi_p
-        return ML_E, ML_H1H2, ML_stress, S, ds_dc
+        return ML_E, ML_H1H2, ML_stress, S
     
     start_time=time.time() 
     for loop in range(sim_model.steps):
         if loop==int(stop_time/sim_model.dt):
             sim_model.reset_fx(0)
         c=tf.constant(sim_model.c_tmp,dtype=tf.float32)
-        ML_E, ML_H1H2, ML_stress, S, ds_dc=get_pred_data(c)
-        ML_E, ML_H1H2, ML_stress, S, ds_dc=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy(), S.numpy(), ds_dc.numpy()
+        ML_E, ML_H1H2, ML_stress, S=get_pred_data(c)
+        ML_E, ML_H1H2, ML_stress, S=ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy(), S.numpy()
         
         if (loop % sim_model.save_step) == 0:
             sim_model.collect_data(ML_E,ML_H1H2,ML_stress,S)
             if loop % (sim_model.steps//10) == 0:
                 print(f"step:{loop}, time:{time.time() - start_time}",flush=True)
 
-        sim_model.one_step(ML_E,ML_H1H2,ML_stress,S)
+        sim_model.one_step(ML_E,ML_H1H2,ML_stress)
         sim_model.c_tmp=(sim_model.c_tmp+sim_model.c_tmp.transpose([0,1,3,2]))/2.0
 
     sim_model.save_data(model.save_folder)
@@ -108,13 +107,12 @@ save_prex='model_chain_N7/'
 model = md()
 model.load_model(Nbin,save_prex+'/'+save_folder,f'train_result_seed_{rand_seed}.mat')
 try:
-    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,ES=False,Nbin=Nbin,
+    sim_model=SimulationModel(fx=fx,dt=dt,T=total_time,Nbin=Nbin,
                               rand_seed=rand_seed,save_freq=save_freq,gamma=170,stop_time=stop_time)
     ds_dc_star, S0=model_std.get_S0()
     c_init=model.get_c_init()
     sim_model.save['dn']=model.ver+f'-c{model.c_num}'
     sim_model.init_c0(c_init)
-    sim_model.init_ES(np.tile(S0.numpy(),[sim_model.Nbin,1]),sim_model.ES)
 
     
     Rc_weight=model.weights['c0_weight']/tf.norm(model.weights['c0_weight'],axis = 1,keepdims=True)/model.scale
@@ -139,16 +137,16 @@ try:
         c=tf.constant(sim_model.c_tmp,dtype=tf.float32)
         
         ML_E, ML_H1H2, ML_stress=get_pred_data(c,c0U)
-        S, ds_dc=model_std.get_S(c,ds_dc_star, S0)
+        S, _=model_std.get_S(c,ds_dc_star, S0)
 
         ML_E, ML_H1H2, ML_stress= ML_E.numpy(), ML_H1H2.numpy(), ML_stress.numpy()
-        S, ds_dc = S.numpy(), ds_dc.numpy()
+        S = S.numpy()
 
         if (loop % sim_model.save_step) == 0:
             sim_model.collect_data(ML_E,ML_H1H2,ML_stress,S)
             if loop % (sim_model.save_step*1000) == 0:
                 print(f"step:{loop}, time:{time.time() - start_time}",flush=True)
-        sim_model.one_step(ML_E,ML_H1H2,ML_stress,S)
+        sim_model.one_step(ML_E,ML_H1H2,ML_stress)
         sim_model.c_tmp=(sim_model.c_tmp+sim_model.c_tmp.transpose([0,1,3,2]))/2.0
         
     sim_model.save_data(model.save_folder)
