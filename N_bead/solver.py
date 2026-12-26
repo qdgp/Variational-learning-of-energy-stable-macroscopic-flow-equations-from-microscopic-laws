@@ -159,6 +159,11 @@ class solver(object):
         else:
             savemat(self.save_folder+'/train_result.mat', self.save_var)
 
+    frozen_weights = ()
+
+    def weight_variable(self, key, value):
+        return tf.Variable(value, dtype=self.tf_dtype, trainable=key not in self.frozen_weights, name=key)
+
     def load_model(self,batch_size,load_folder,load_file='train_result.mat'):
         data=scipy.io.loadmat(load_folder+'/'+load_file)
         self.save_folder=load_folder
@@ -168,7 +173,7 @@ class solver(object):
         self.batch_size=batch_size
         for key in data:
             if key.startswith('Net_'):
-                self.weights[key[4:]]=tf.Variable(np.array(data[key]),dtype=self.tf_dtype,trainable=True,name=key[4:])
+                self.weights[key[4:]]=self.weight_variable(key[4:], data[key])
 
         self.init_basis_var(data)
         self.init_rr_ref(np.array(data['xr_ref']))
@@ -179,7 +184,7 @@ class solver(object):
         data=scipy.io.loadmat(load_folder+'/'+load_file)
         for key in data:
             if key.startswith('Net_'):
-                self.weights[key[4:]]=tf.Variable(np.array(data[key]),dtype=self.tf_dtype,trainable=True,name=key[4:])
+                self.weights[key[4:]]=self.weight_variable(key[4:], data[key])
 
     def load_model_weight_compatible(self,load_folder,load_file='train_result.mat'):
         data=scipy.io.loadmat(load_folder+'/'+load_file)
@@ -188,7 +193,7 @@ class solver(object):
                 key_data=np.array(data['Net_'+key])
                 if self.weights[key].shape==data['Net_'+key].shape :
                     print(key,' ',self.weights[key].shape,'==',key_data.shape)
-                    self.weights[key]=tf.Variable(key_data,dtype=self.tf_dtype,trainable=True,name=key)
+                    self.weights[key]=self.weight_variable(key, key_data)
                 else:
                     print(key,' ',self.weights[key].shape,'!=',key_data.shape)
 

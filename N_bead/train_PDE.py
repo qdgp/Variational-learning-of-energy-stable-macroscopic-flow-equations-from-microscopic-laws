@@ -100,9 +100,6 @@ for key in keys:
     if key.startswith('encoder'):
         model.weights.pop(key, None)
 
-Rc_weight = np.ones([1,model.Nbonds])/np.sqrt(6.0)/model.scale
-Rc_weight = tf.constant(Rc_weight,dtype=model.tf_dtype)
-# Rc_weight=model.weights['c0_weight']/tf.norm(model.weights['c0_weight'],axis = 1,keepdims=True)/model.scale
 model.weights.pop('c0_weight', None)
 model.weights.pop('weight_pos', None)
 
@@ -137,7 +134,7 @@ for key in model.weights:
     weights[key]=model.weights[key].numpy()
 model.weights={}
 for key in weights:
-    model.weights[key]=tf.Variable(weights[key],dtype=model.tf_dtype,trainable=True,name=key)
+    model.weights[key]=model.weight_variable(key, weights[key])
 
 model.save_var['loss']=np.array([0, 0, stress_loss, stress_rmse, H1H2_loss, H1H2_rmse])
 model.record_save(f'train_result_seed_{rand_seed}.mat')

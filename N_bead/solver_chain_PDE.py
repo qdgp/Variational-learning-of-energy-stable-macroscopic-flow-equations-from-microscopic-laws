@@ -6,6 +6,7 @@ from solver import solver
 class StressModel(solver):
     kBT=0.25
     Nbonds=6
+    frozen_weights = ('c0_weight',)
     ver='chain-PDE' # 24 eigen
     scale=np.sqrt(0.744)
 
@@ -34,7 +35,9 @@ class StressModel(solver):
 
     def init_net_weights(self,config):    
         self.weights['weight_pos']=tf.Variable(self.rand([self.c_num-1, self.Nbonds],dtype=self.tf_dtype),dtype=self.tf_dtype,trainable=True,name=f'weight_pos')
-        self.weights['c0_weight']=tf.Variable(self.rand([1, self.Nbonds],dtype=self.tf_dtype),dtype=self.tf_dtype,trainable=True,name=f'c0_weight')
+        # The encoder applies 1/scale after normalizing this end-to-end vector.
+        unit = np.ones([1, self.Nbonds]) / np.sqrt(self.Nbonds)
+        self.weights['c0_weight'] = self.weight_variable('c0_weight', unit)
 
     def get_MD_H1(self,yr,g_r,dg_dxr,dg2_dxr,weight_pos): 
         # yr      (batch_size,Np,c_num  ,3)
